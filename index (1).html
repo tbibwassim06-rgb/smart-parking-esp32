@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Smart Parking</title>
+<style>
+:root{color-scheme:light;--bg:#e9edf2;--card:#fff;--ink:#17222f;--muted:#5b6878;--line:#d5dce5;--blue:#1455c0;--green:#12805c;--red:#c4362f;--road:#f2b705}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121a24;--card:#1b2635;--ink:#eef3f8;--muted:#9dabbd;--line:#2d3b4e;--blue:#5b9bff;--green:#3ecf9a;--red:#ff7269}}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:960px;margin:auto;padding:0 16px}
+header{background:#123f8c;color:#fff;border-bottom:4px solid var(--road);padding:calc(14px + env(safe-area-inset-top,0px)) 0 14px}
+header .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{width:40px;height:40px;border:3px solid #fff;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:22px}
+h1{font-size:20px;margin-right:auto}
+h2{font-size:17px;margin-bottom:12px}
+#link{font-size:14px;display:flex;align-items:center;gap:8px}
+#link::before{content:"";width:10px;height:10px;border-radius:50%;background:#ffd04d}
+#link.ok::before{background:#4be3a8}
+#link.ko::before{background:#ff7269}
+nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));z-index:5}
+nav a{flex:1;max-width:220px;text-align:center;padding:10px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:600}
+nav a[aria-current]{background:var(--blue);color:var(--card)}
+main{padding-top:20px;display:grid;gap:16px}
+.view{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.hero{display:grid;gap:8px;text-align:center}
+.big{font:700 clamp(96px,28vw,160px)/1 Bahnschrift,"DIN Alternate",system-ui,sans-serif;color:var(--green);font-variant-numeric:tabular-nums}
+.full .big{color:var(--red)}
+.gauge{height:14px;background:var(--line);border-radius:7px;overflow:hidden;margin-top:12px}
+.gauge i{display:block;height:100%;width:0;background:var(--blue);transition:width .7s cubic-bezier(.3,.8,.3,1)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px}
+.stats div+div{border-left:1px solid var(--line)}
+.stats b{display:block;font-size:30px}
+.stats span,.muted{color:var(--muted);font-size:14px}
+.stale{opacity:.45}
+.scene{width:100%;max-height:200px}
+#arm{transform-origin:62px 92px;transition:transform .9s cubic-bezier(.4,0,.2,1)}
+.open #arm{transform:rotate(-82deg)}
+#lr,#lg{opacity:.2;transition:opacity .3s}
+#lr{opacity:1}
+.open #lr{opacity:.2}
+.open #lg{opacity:1}
+#gateText{text-align:center;font-weight:700;font-size:20px}
+.bump{animation:bump .5s}
+@keyframes bump{40%{transform:scale(1.08)}}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:12px 16px;cursor:pointer;transition:transform .15s,border-color .15s}
+button:hover{border-color:var(--blue)}
+button:active{transform:scale(.97)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--road);outline-offset:2px}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.actions button{flex:1}
+ul{list-style:none;padding:0}
+li{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+li.new{animation:in .5s}
+@keyframes in{from{opacity:0;transform:translateX(-14px)}}
+li i{font-style:normal;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--card);background:var(--green);font-weight:800}
+li.out i{background:var(--blue)}
+li time{margin-left:auto;color:var(--muted);font-size:14px;text-align:right}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+/* Panneau lumineux */
+.hero{background:radial-gradient(#ffffff14 1px,transparent 1.5px) 0 0/8px 8px,#0d1420;color:#fff;border:6px solid #3a4658;--line:#2d3b4e;--muted:#a9b6c8}
+.big{color:#48f0ac;text-shadow:0 0 12px #48f0acaa,0 0 40px #48f0ac55}
+.full .big{color:#ff6b61;text-shadow:0 0 12px #ff6b61aa,0 0 40px #ff6b6155;animation:blink 1.4s ease-in-out infinite}
+@keyframes blink{50%{opacity:.55}}
+.gauge i{background:repeating-linear-gradient(-45deg,#f2b705 0 10px,#ffd451 10px 20px)}
+/* Scène de rue */
+.scene{max-height:240px;border-radius:12px;background:linear-gradient(#8fd0f5,#dff2ff);display:block;margin-bottom:10px}
+@media (prefers-color-scheme:dark){.scene{background:linear-gradient(#0b1533,#27406b)}}
+#car{opacity:0}
+#greet{text-align:center;color:var(--muted);min-height:24px}
+/* Tickets */
+li{border:0;margin-top:8px;padding:12px 18px;background:var(--bg);border-radius:8px;border-left:5px solid var(--green);-webkit-mask:radial-gradient(circle 8px at right,#0000 98%,#000) right;mask:radial-gradient(circle 8px at right,#0000 98%,#000) right}
+li.out{border-left-color:var(--blue)}
+.cloud{animation:drift 30s linear infinite}
+@keyframes drift{from{transform:translateX(-80px)}to{transform:translateX(330px)}}
+#sign{opacity:0;transition:opacity .4s}
+.full #sign{opacity:1}
+header button{background:none;color:#fff;border-color:#fff6;padding:6px 12px;font-size:14px}
+@media (min-width:720px){.grid{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="logo" aria-hidden="true">P</div>
+  <h1>Smart Parking</h1>
+  <button id="sound" aria-pressed="false">Son coupé</button>
+  <p id="link" role="status">Connexion…</p>
+</div></header>
+
+<main class="wrap">
+  <section class="view" id="tableau">
+    <div class="grid" id="live">
+      <div class="card hero" id="hero">
+        <h2 id="message">Lecture des données…</h2>
+        <div class="big" id="available" aria-live="polite">–</div>
+        <p class="muted">places libres</p>
+        <div class="gauge" role="img" id="gauge" aria-label="Taux d’occupation"><i id="fill"></i></div>
+        <div class="stats">
+          <div><b id="total">–</b><span>Capacité</span></div>
+          <div><b id="occupied">–</b><span>Occupées</span></div>
+          <div><b id="rate">–</b><span>Remplissage</span></div>
+        </div>
+      </div>
+      <div class="card" id="gate">
+        <h2>Barrière</h2>
+        <svg class="scene" viewBox="0 0 300 160" aria-hidden="true">
+          <circle cx="258" cy="32" r="15" fill="#ffe08a"/>
+          <path class="cloud" d="M10 34a10 10 0 0 1 14-9 14 14 0 0 1 26 3 8 8 0 0 1 0 16H14a7 7 0 0 1-4-10z" fill="#fff" opacity=".7"/>
+          <path d="M0 130V84h30V60h34v70zM92 130V72h40v58zM140 130V48h36v82zM190 130V90h44v40zM244 130V66h40v64z" fill="#5d7396" opacity=".45"/>
+          <path d="M104 82h6v8h-6zM118 82h6v8h-6zM150 60h6v8h-6zM164 76h6v8h-6zM256 78h6v8h-6z" fill="#ffe08a"/>
+          <rect y="130" width="300" height="30" fill="#4a5563"/>
+          <path d="M10 146H290" stroke="#f2b705" stroke-width="4" stroke-dasharray="24 16"/>
+          <rect x="42" y="80" width="34" height="52" rx="5" fill="#f2b705"/>
+          <g id="arm">
+            <rect x="58" y="86" width="200" height="12" rx="6" fill="#fff" stroke="#8592a3"/>
+            <path d="M100 86h22v12h-22zM144 86h22v12h-22zM188 86h22v12h-22zM232 86h22v12h-22z" fill="#c4362f"/>
+          </g>
+          <circle cx="62" cy="92" r="7" fill="#17222f"/>
+          <rect x="12" y="50" width="20" height="82" rx="6" fill="#17222f"/>
+          <circle id="lr" cx="22" cy="64" r="6" fill="#ff5a50"/>
+          <circle id="lg" cx="22" cy="82" r="6" fill="#3ee6a4"/>
+          <g id="sign"><rect x="105" y="10" width="90" height="28" rx="6" fill="#c4362f" stroke="#fff" stroke-width="2"/>
+            <text x="150" y="29" text-anchor="middle" fill="#fff" font-size="14" font-weight="800">COMPLET</text></g>
+          <g id="car"><g id="body">
+            <path d="M4 134v-16q2-7 14-8l12-16q3-4 9-4h24q6 0 10 5l11 15q14 2 16 10v14z" fill="#e5484d" id="paint"/>
+            <path d="M33 110l10-13h10v13zM58 97h6l10 13H58z" fill="#cfeaff"/>
+            <rect x="92" y="119" width="8" height="7" rx="2" fill="#ffe08a"/>
+            <g fill="#17222f" stroke="#cbd5e1" stroke-width="4"><circle cx="26" cy="135" r="10"/><circle cx="76" cy="135" r="10"/></g>
+          </g></g>
+        </svg>
+        <p id="gateText">État inconnu</p>
+        <p id="greet" role="status"></p>
+      </div>
+    </div>
+    <div class="card" id="sim" hidden>
+      <h2>Mode simulation</h2>
+      <p class="muted" style="margin-bottom:12px">Testez l’interface sans ESP32. Les données sont fictives.</p>
+      <div class="actions">
+        <button id="simIn">Simuler une entrée</button>
+        <button id="simOut">Simuler une sortie</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Derniers mouvements</h2>
+      <ul id="recent"></ul>
+    </div>
+  </section>
+
+  <section class="view" id="historique" hidden>
+    <div class="card">
+      <div class="head"><h2>Historique</h2><button id="clear">Effacer l’historique</button></div>
+      <p class="muted" style="margin-bottom:12px">Mouvements détectés par ce navigateur pendant que la page est ouverte.</p>
+      <ul id="all"></ul>
+    </div>
+  </section>
+</main>
+
+<nav aria-label="Navigation principale">
+  <a href="#tableau">Tableau de bord</a>
+  <a href="#historique">Historique</a>
+</nav>
+
+<script>
+"use strict";
+/* ========= CONFIGURATION ========= */
+const CONFIG = {
+  SIMULATION: false,
+  API_URL: "http://192.168.137.204/data",
+  INTERVAL_MS: 1000,
+  TIMEOUT_MS: 3000
+};
+const $ = id => document.getElementById(id);
+
+/* ========= SOURCES DE DONNÉES ========= */
+const sim = { total: 4, available: 4, occupied: 0, gate: "closed" };
+let gateTimer;
+
+function simulate(delta) {
+  const next = sim.occupied + delta;
+  if (next < 0 || next > sim.total) return;
+  Object.assign(sim, { occupied: next, available: sim.total - next, gate: "open" });
+  clearTimeout(gateTimer);
+  gateTimer = setTimeout(() => { sim.gate = "closed"; refresh(); }, 3000);
+  refresh();
+}
+
+async function fetchData() {
+  if (CONFIG.SIMULATION) return { ...sim };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), CONFIG.TIMEOUT_MS);
+  try {
+    const res = await fetch(CONFIG.API_URL, { cache: "no-store", signal: ctrl.signal });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* Vérifie et uniformise la réponse de l’API */
+function normalize(d) {
+  const total = Number(d.total), available = Number(d.available), occupied = Number(d.occupied);
+  const valid = [total, available, occupied].every(n => Number.isInteger(n) && n >= 0)
+    && total > 0 && available + occupied === total;
+  if (!valid) throw new Error("Données incohérentes");
+  const g = String(d.gate).toLowerCase();
+  const open = ["open", "opened", "ouverte", "ouvert", "true", "1"].includes(g);
+  const closed = ["closed", "close", "fermee", "fermée", "ferme", "false", "0"].includes(g);
+  return { total, available, occupied, gate: open ? "open" : closed ? "closed" : null };
+}
+
+/* ========= HISTORIQUE ========= */
+const KEY = CONFIG.SIMULATION ? "parking-sim" : "parking-reel";
+let history = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (Array.isArray(saved)) history = saved;
+} catch (e) {}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(history)); } catch (e) {}
+}
+
+function renderHistory(fresh = 0) {
+  for (const [id, max] of [["recent", 4], ["all", 100]]) {
+    const items = history.slice(0, max).map((h, i) => {
+      const li = document.createElement("li");
+      const isIn = h.type === "in";
+      li.className = (isIn ? "" : "out") + (i < fresh ? " new" : "");
+      const icon = document.createElement("i");
+      icon.textContent = isIn ? "↓" : "↑";
+      icon.setAttribute("aria-hidden", "true");
+      const label = document.createElement("span");
+      label.textContent = isIn ? "Entrée d’un véhicule" : "Sortie d’un véhicule";
+      const time = document.createElement("time");
+      time.textContent = new Date(h.at).toLocaleString("fr-FR",
+        { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      li.append(icon, label, time);
+      return li;
+    });
+    if (!items.length) {
+      const li = document.createElement("li");
+      li.className = "muted";
+      li.textContent = "Aucun mouvement pour le moment.";
+      items.push(li);
+    }
+    $(id).replaceChildren(...items);
+  }
+}
+
+/* ========= ANIMATION DU VÉHICULE ========= */
+let greetTimer, audio = null, soundOn = false;
+const COLORS = ["#e5484d", "#2f7de1", "#f2a20c", "#8b5cf6", "#12a574"];
+
+$("sound").onclick = () => {
+  soundOn = !soundOn;
+  if (soundOn && !audio && window.AudioContext) audio = new AudioContext();
+  if (audio) audio.resume();
+  $("sound").textContent = soundOn ? "Son activé" : "Son coupé";
+  $("sound").setAttribute("aria-pressed", soundOn);
+  if (soundOn) beep(true);
+};
+
+/* Deux notes : montantes à l’entrée, descendantes à la sortie */
+function beep(entering) {
+  if (!soundOn || !audio) return;
+  (entering ? [660, 880] : [880, 660]).forEach((freq, i) => {
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    const t = audio.currentTime + i * 0.14;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.12, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(t);
+    osc.stop(t + 0.14);
+  });
+}
+function play(entering) {
+  beep(entering);
+  $("paint").setAttribute("fill", COLORS[Math.floor(Math.random() * COLORS.length)]);
+  $("greet").textContent = entering ? "Bienvenue ! Bon stationnement." : "Au revoir et bonne route !";
+  clearTimeout(greetTimer);
+  greetTimer = setTimeout(() => $("greet").textContent = "", 3500);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  $("body").setAttribute("transform", entering ? "" : "translate(104 0) scale(-1 1)");
+  const x = entering ? [-110, 310] : [310, -110];
+  $("car").animate(x.map(v => ({ transform: `translateX(${v}px)`, opacity: 1 })),
+    { duration: 2600, easing: "cubic-bezier(.35,.15,.65,.85)" });
+}
+
+/* ========= AFFICHAGE ========= */
+function setText(id, value) {
+  const el = $(id);
+  if (el.textContent === String(value)) return;
+  el.textContent = value;
+  el.classList.remove("bump");
+  void el.offsetWidth;
+  el.classList.add("bump");
+}
+
+function render(d) {
+  setText("available", d.available);
+  setText("occupied", d.occupied);
+  setText("total", d.total);
+  const rate = Math.round(d.occupied / d.total * 100);
+  setText("rate", rate + " %");
+  $("fill").style.width = rate + "%";
+  $("gauge").setAttribute("aria-label", "Taux d’occupation : " + rate + " %");
+  $("hero").classList.toggle("full", d.available === 0);
+  $("message").textContent = d.available === 0 ? "Parking complet" : "Parking disponible";
+  $("gate").classList.toggle("open", d.gate === "open");
+  $("gate").classList.toggle("full", d.available === 0);
+  $("gateText").textContent = d.gate === "open" ? "Barrière ouverte"
+    : d.gate === "closed" ? "Barrière fermée" : "État inconnu";
+}
+
+function setLink(state, text) {
+  $("link").className = state;
+  $("link").textContent = text;
+  $("live").classList.toggle("stale", state === "ko");
+}
+
+/* ========= BOUCLE DE MISE À JOUR ========= */
+let previous = null, busy = false;
+
+async function refresh() {
+  if (busy) return;
+  busy = true;
+  try {
+    const d = normalize(await fetchData());
+    const delta = previous === null ? 0 : d.occupied - previous;
+    previous = d.occupied;
+    render(d);
+    setLink("ok", CONFIG.SIMULATION ? "Simulation" : "ESP32 connecté");
+    if (delta) {
+      const events = Array.from({ length: Math.abs(delta) },
+        () => ({ type: delta > 0 ? "in" : "out", at: Date.now() }));
+      history = [...events, ...history].slice(0, 100);
+      save();
+      renderHistory(events.length);
+      play(delta > 0);
+    }
+    if (CONFIG.SIMULATION) {
+      $("simIn").disabled = d.available === 0;
+      $("simOut").disabled = d.occupied === 0;
+      $("simIn").style.opacity = d.available ? 1 : .4;
+      $("simOut").style.opacity = d.occupied ? 1 : .4;
+    }
+  } catch (e) {
+    console.warn(e);
+    setLink("ko", "Hors ligne, nouvel essai…");
+  } finally {
+    busy = false;
+  }
+}
+
+async function loop() {
+  await refresh();
+  setTimeout(loop, CONFIG.INTERVAL_MS);
+}
+
+/* ========= NAVIGATION ET ACTIONS ========= */
+function route() {
+  const page = location.hash === "#historique" ? "historique" : "tableau";
+  document.querySelectorAll(".view").forEach(v => v.hidden = v.id !== page);
+  document.querySelectorAll("nav a").forEach(a =>
+    a.hash === "#" + page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+}
+
+let confirmTimer;
+$("clear").onclick = e => {
+  const btn = e.currentTarget;
+  clearTimeout(confirmTimer);
+  if (btn.dataset.confirm) {
+    history = [];
+    save();
+    renderHistory();
+    delete btn.dataset.confirm;
+    btn.textContent = "Effacer l’historique";
+    return;
+  }
+  btn.dataset.confirm = "1";
+  btn.textContent = "Confirmer l’effacement";
+  confirmTimer = setTimeout(() => {
+    delete btn.dataset.confirm;
+    btn.textContent = "Effacer l’historique";
+  }, 3000);
+};
+
+if (CONFIG.SIMULATION) {
+  $("sim").hidden = false;
+  $("simIn").onclick = () => simulate(1);
+  $("simOut").onclick = () => simulate(-1);
+}
+
+addEventListener("hashchange", route);
+route();
+renderHistory();
+loop();
+</script>
+</body>
+</html>
