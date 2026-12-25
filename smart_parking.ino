@@ -95,7 +95,6 @@ void handleData() {
   json += ",\"gate\":\"" + String(gateOpen ? "Open" : "Closed") + "\"}";
 
   server.sendHeader("Access-Control-Allow-Origin", "*");
-  server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", json);
 }
 const char PAGE[] PROGMEM = R"rawliteral(
